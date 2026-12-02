@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-electron/
+release/
+coverage/
+*.tsbuildinfo
+
+# Native build output
+android/.gradle/
+android/**/build/
+android/local.properties
+android/app/release/
+android/app/debug/
+ios/App/Pods/
+ios/App/build/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.keystore
+*.jks
+*.p12
+*.pfx
+!android/app/debug.keystore
+
+# Tooling and editor state
+.vite/
+.vitest/
+playwright-report/
+test-results/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# OS junk
+.DS_Store
+Thumbs.db

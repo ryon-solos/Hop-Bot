@@ -1,0 +1,29 @@
+appId: com.ryonsolos.hop
+productName: Hop
+copyright: Copyright © 2026 ryon-solos
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+asar: true
+npmRebuild: false
+artifactName: Hop-${version}-${arch}.${ext}
+
+linux:
+  target:
+    - target: AppImage
+      arch:
+        - x64
+  category: AudioVideo
+  executableName: hop
+  syncDesktopName: true
+  synopsis: An AI companion with a voice, a face, and a personality.
+  description: Hop is a real-time voice companion with a character-first interface, a distinct personality, web research, and cloud updates.
+  desktop:
+    entry:
+      Name: Hop
+      Comment: An AI companion with a voice, a face, and a personality.
+      Categories: AudioVideo;Utility;
