@@ -1,0 +1,276 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { tonePcm, pcm16ToBase64 } from '../audio/pcm';
+import { LiveSession, type AudioOutput } from './client';
+import type {
+  LiveClientMessage,
+  LiveServerMessage,
+} from './protocol';
+import type {
+  LiveTransport,
+  LiveTransportHandlers,
+} from './transport';
+
+class FakeTransport implements LiveTransport {
+  readonly sent: LiveClientMessage[] = [];
+  private open = false;
+
+  constructor(private readonly handlers: LiveTransportHandlers) {}
+
+  get isOpen(): boolean {
+    return this.open;
+  }
+
+  async connect(): Promise<void> {
+    this.open = true;
+  }
+
+  send(message: LiveClientMessage): void {
+    this.sent.push(message);
+  }
+
+  close(): void {
+    this.open = false;
+  }
+
+  emit(message: LiveServerMessage): void {
+    this.handlers.onMessage(message);
+  }
+}
+
+class FakePlayer implements AudioOutput {
+  readonly chunks: Int16Array[] = [];
+  flushCount = 0;
+  disposed = false;
+  playing = false;
+  idle: (() => void) | null = null;
+
+  get isPlaying(): boolean {
+    return this.playing;
+  }
+
+  async ensure(): Promise<void> {}
+
+  async enqueue(pcm: Int16Array): Promise<void> {
+    this.chunks.push(pcm);
+    this.playing = true;
+  }
+
+  flush(): void {
+    this.flushCount += 1;
+    this.playing = false;
+  }
+
+  setOnIdle(callback: (() => void) | null): void {
+    this.idle = callback;
+  }
+
+  async dispose(): Promise<void> {
+    this.disposed = true;
+  }
+
+  drain(): void {
+    this.playing = false;
+    this.idle?.();
+  }
+}
+
+function createHarness() {
+  const states: string[] = [];
+  const reactions: unknown[] = [];
+  const sourceSets: unknown[] = [];
+  const errors: string[] = [];
+  let transport: FakeTransport | null = null;
+  const player = new FakePlayer();
+
+  const session = new LiveSession({
+    getToken: async () => 'token-123',
+    useMicrophone: false,
+    greeting: true,
+    player,
+    events: {
+      onState: (state) => states.push(state),
+      onReaction: (signal) => reactions.push(signal),
+      onSources: (sources) => sourceSets.push(sources),
+      onError: (message) => errors.push(message),
+    },
+    createTransport: (handlers) => {
+      transport = new FakeTransport(handlers);
+      return transport;
+    },
+  });
+
+  return {
+    session,
+    player,
+    states,
+    reactions,
+    sourceSets,
+    errors,
+    getTransport: () => {
+      if (!transport) throw new Error('Transport not created');
+      return transport;
+    },
+  };
+}
+
+describe('LiveSession', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('connects, sends setup, and greets once ready', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const transport = harness.getTransport();
+
+    expect(transport.sent[0]).toMatchObject({
+      setup: { model: 'models/gemini-3.8-live' },
+    });
+
+    transport.emit({ setupComplete: {} });
+    expect(harness.states.at(-1)).toBe('listening');
+    expect(
+      transport.sent.some(
+        (message) =>
+          'clientContent' in message &&
+          message.clientContent.turns[0].parts[0].text.includes('Greet'),
+      ),
+    ).toBe(true);
+  });
+
+  it('plays audio, flushes on interruption, and recovers to listening', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const transport = harness.getTransport();
+    transport.emit({ setupComplete: {} });
+
+    const chunk = tonePcm(0.1, 440);
+    transport.emit({
+      serverContent: {
+        modelTurn: {
+          parts: [
+            {
+              inlineData: {
+                mimeType: 'audio/pcm;rate=24000',
+                data: pcm16ToBase64(new Uint8Array(chunk).buffer),
+              },
+            },
+          ],
+        },
+      },
+    });
+    await Promise.resolve();
+
+    expect(harness.player.chunks).toHaveLength(1);
+    expect(harness.states.at(-1)).toBe('speaking');
+
+    transport.emit({ serverContent: { interrupted: true } });
+    expect(harness.player.flushCount).toBe(1);
+    expect(harness.states.at(-1)).toBe('interrupted');
+
+    await vi.advanceTimersByTimeAsync(700);
+    expect(harness.states.at(-1)).toBe('listening');
+  });
+
+  it('handles reactions and acknowledges tools silently', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const transport = harness.getTransport();
+    transport.emit({ setupComplete: {} });
+
+    transport.emit({
+      toolCall: {
+        functionCalls: [
+          {
+            id: 'call-1',
+            name: 'hop_signal',
+            args: { emoji: 'fire', mood: 'amused', activity: 'speaking' },
+          },
+        ],
+      },
+    });
+
+    expect(harness.reactions).toEqual([
+      { emoji: 'fire', mood: 'amused', activity: 'speaking' },
+    ]);
+    expect(transport.sent.at(-1)).toMatchObject({
+      toolResponse: {
+        functionResponses: [
+          {
+            id: 'call-1',
+            name: 'hop_signal',
+            response: { result: 'ok', scheduling: 'SILENT' },
+          },
+        ],
+      },
+    });
+  });
+
+  it('returns to listening after turn completion and playback drain', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const transport = harness.getTransport();
+    transport.emit({ setupComplete: {} });
+
+    transport.emit({
+      serverContent: {
+        modelTurn: {
+          parts: [
+            {
+              inlineData: {
+                data: pcm16ToBase64(new Uint8Array(tonePcm(0.1, 300)).buffer),
+              },
+            },
+          ],
+        },
+      },
+    });
+    await Promise.resolve();
+
+    transport.emit({ serverContent: { turnComplete: true } });
+    expect(harness.states.at(-1)).toBe('speaking');
+
+    harness.player.drain();
+    expect(harness.states.at(-1)).toBe('listening');
+  });
+
+  it('reports grounded sources', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const transport = harness.getTransport();
+    transport.emit({ setupComplete: {} });
+
+    transport.emit({
+      serverContent: {
+        groundingMetadata: {
+          groundingChunks: [
+            { web: { uri: 'https://example.com', title: 'Example' } },
+          ],
+        },
+      },
+    });
+
+    expect(harness.sourceSets).toEqual([
+      [{ url: 'https://example.com', title: 'Example' }],
+    ]);
+  });
+
+  it('stops cleanly and mutes input', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const transport = harness.getTransport();
+    transport.emit({ setupComplete: {} });
+
+    harness.session.setMuted(true);
+    expect(harness.states.at(-1)).toBe('muted');
+
+    await harness.session.stop();
+    expect(harness.states.at(-1)).toBe('idle');
+    expect(harness.player.disposed).toBe(true);
+    expect(harness.player.flushCount).toBeGreaterThan(0);
+  });
+});
