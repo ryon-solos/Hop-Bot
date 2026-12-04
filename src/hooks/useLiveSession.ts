@@ -37,7 +37,14 @@ export function useLiveSession(options: LiveSessionHookOptions) {
   }, []);
 
   const connect = useCallback(async () => {
-    if (sessionRef.current) return;
+    const existing = sessionRef.current;
+    if (existing) {
+      if (existing.isActive) return;
+      // A session that failed stays referenced until it is released. Without
+      // this the Start button silently does nothing after an error.
+      sessionRef.current = null;
+      await existing.stop();
+    }
     setError(null);
 
     const params = new URLSearchParams(window.location.search);

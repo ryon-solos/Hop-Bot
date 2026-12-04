@@ -8,6 +8,7 @@ import type {
 import type {
   LiveTransport,
   LiveTransportHandlers,
+  TransportCloseInfo,
 } from './transport';
 
 class FakeTransport implements LiveTransport {
@@ -34,6 +35,11 @@ class FakeTransport implements LiveTransport {
 
   emit(message: LiveServerMessage): void {
     this.handlers.onMessage(message);
+  }
+
+  emitClose(info: TransportCloseInfo): void {
+    this.open = false;
+    this.handlers.onClose(info);
   }
 }
 
@@ -272,5 +278,56 @@ describe('LiveSession', () => {
     expect(harness.states.at(-1)).toBe('idle');
     expect(harness.player.disposed).toBe(true);
     expect(harness.player.flushCount).toBeGreaterThan(0);
+  });
+
+  it('surfaces a close that happens before setup and releases the session', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+
+    harness.getTransport().emitClose({
+      code: 1008,
+      reason: 'invalid key',
+      clean: false,
+    });
+
+    expect(harness.errors).toEqual(['Gemini closed the session: invalid key']);
+    expect(harness.states.at(-1)).toBe('error');
+    expect(harness.session.isActive).toBe(false);
+
+    // Teardown releases the mic and audio context asynchronously.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(harness.player.disposed).toBe(true);
+  });
+
+  it('can start again after a failed session', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    harness.getTransport().emit({ error: { message: 'quota exceeded' } });
+    await Promise.resolve();
+
+    expect(harness.errors).toEqual(['quota exceeded']);
+    expect(harness.states.at(-1)).toBe('error');
+
+    await harness.session.start();
+    harness.getTransport().emit({ setupComplete: {} });
+
+    expect(harness.states.at(-1)).toBe('listening');
+  });
+
+  it('reconnects after an unexpected close on a live session', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const first = harness.getTransport();
+    first.emit({ setupComplete: {} });
+
+    first.emitClose({ code: 1006, reason: 'network', clean: false });
+    expect(harness.states.at(-1)).toBe('connecting');
+
+    await vi.advanceTimersByTimeAsync(400);
+    const second = harness.getTransport();
+    expect(second).not.toBe(first);
+
+    second.emit({ setupComplete: {} });
+    expect(harness.states.at(-1)).toBe('listening');
   });
 });
