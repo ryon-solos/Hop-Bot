@@ -18,7 +18,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:visual": "node scripts/visual-check.mjs",
-    "package:linux": "npm run build && electron-builder --linux AppImage",
+    "package:linux": "npm run build && electron-builder --linux AppImage --publish never",
     "start": "electron .",
     "cap:sync": "npm run build:renderer && cap sync",
     "cap:android": "cap open android"
