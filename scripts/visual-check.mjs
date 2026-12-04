@@ -30,11 +30,27 @@ const server = await createServer({
 });
 await server.listen();
 
-const browser = await chromium.launch({
-  executablePath: '/usr/bin/google-chrome',
-  headless: true,
-  args: ['--autoplay-policy=no-user-gesture-required'],
-});
+const executablePath = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
+
+/** Launch Chrome, retrying without the sandbox where the environment forbids it. */
+async function launchBrowser() {
+  const options = {
+    executablePath,
+    headless: true,
+    args: ['--autoplay-policy=no-user-gesture-required'],
+  };
+  try {
+    return await chromium.launch(options);
+  } catch {
+    // Containers and some CI runners cannot use Chrome's sandbox.
+    return await chromium.launch({
+      ...options,
+      args: [...options.args, '--no-sandbox'],
+    });
+  }
+}
+
+const browser = await launchBrowser();
 
 const errors = [];
 
