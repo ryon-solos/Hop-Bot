@@ -193,9 +193,7 @@ export class LiveSession {
 
   private handleMessage(message: LiveServerMessage): void {
     if (message.error) {
-      const detail = message.error.message ?? 'Gemini reported an error.';
-      this.events.onError(detail);
-      this.setState('error');
+      this.fail(message.error.message ?? 'Gemini reported an error.');
       return;
     }
 
@@ -347,13 +345,32 @@ export class LiveSession {
 
   private handleClose(info: TransportCloseInfo): void {
     if (this.intentionalClose) return;
-    if (!this.active) return;
-    this.events.onError(
-      info.reason
-        ? `Gemini closed the session: ${info.reason}`
-        : 'Gemini closed the session.',
-    );
+
+    const detail = info.reason
+      ? `Gemini closed the session: ${info.reason}`
+      : 'Gemini closed the session.';
+
+    // A socket that closes before setup completes never retries, so without
+    // this the app waits on "Connecting…" forever with the mic still open.
+    if (!this.active) {
+      if (!this.setupComplete) this.fail(detail);
+      return;
+    }
+
+    this.events.onError(detail);
     this.scheduleReconnect(info.reason);
+  }
+
+  /**
+   * Ends a session that cannot continue: reports the failure, shows the error
+   * state, and releases the microphone and socket so Start begins cleanly.
+   */
+  private fail(message: string): void {
+    if (this.intentionalClose) return;
+    this.intentionalClose = true;
+    this.events.onError(message);
+    this.setState('error');
+    void this.cleanup();
   }
 
   private handleTransportError(error: Error): void {

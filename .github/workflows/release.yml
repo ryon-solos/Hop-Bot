@@ -150,12 +150,18 @@ jobs:
           fi
           node scripts/make-manifest.mjs --version "${VERSION#v}" --tag "$VERSION"
 
+      - name: Write checksums
+        working-directory: release
+        run: |
+          sha256sum Hop-*.AppImage Hop-*.apk update-manifest.json > SHA256SUMS
+          cat SHA256SUMS
+
       - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           args=()
-          for file in release/Hop-*.AppImage release/Hop-*.apk release/update-manifest.json; do
+          for file in release/Hop-*.AppImage release/Hop-*.apk release/update-manifest.json release/SHA256SUMS; do
             args+=("$file")
           done
           gh release create "$VERSION" "${args[@]}" \
