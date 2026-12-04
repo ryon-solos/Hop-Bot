@@ -34,7 +34,15 @@ jobs:
         run: npm ci
 
       - name: Build AppImage
-        run: npm run package:linux
+        run: |
+          set -o pipefail
+          npm run package:linux 2>&1 | tee /tmp/linux-build.log
+
+      - name: Report AppImage failure
+        if: failure()
+        run: |
+          detail=$(tail -c 3000 /tmp/linux-build.log 2>/dev/null | tr '\n' ' ')
+          echo "::error title=AppImage build failed::${detail}"
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v4
@@ -90,11 +98,18 @@ jobs:
       - name: Build APK
         working-directory: android
         run: |
+          set -o pipefail
           if [ "$SIGNING_CONFIGURED" = "true" ]; then
-            ./gradlew assembleRelease --no-daemon
+            ./gradlew assembleRelease --no-daemon 2>&1 | tee /tmp/android-build.log
           else
-            ./gradlew assembleDebug --no-daemon
+            ./gradlew assembleDebug --no-daemon 2>&1 | tee /tmp/android-build.log
           fi
+
+      - name: Report APK failure
+        if: failure()
+        run: |
+          detail=$(tail -c 3000 /tmp/android-build.log 2>/dev/null | tr '\n' ' ')
+          echo "::error title=APK build failed::${detail}"
 
       - name: Stage APK
         run: |
