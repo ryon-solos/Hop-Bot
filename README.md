@@ -35,11 +35,17 @@ One renderer, two shells. The Web Audio API gives Hop precise PCM streaming, pla
 
 Releases are published at [github.com/ryon-solos/Hop-Bot/releases](https://github.com/ryon-solos/Hop-Bot/releases).
 
-**Linux** — download `Hop-<version>-x64.AppImage`, then:
+**Linux (AppImage)** — download `Hop-<version>-x86_64.AppImage`, then:
 
 ```bash
-chmod +x Hop-*-x64.AppImage
-./Hop-*-x64.AppImage
+chmod +x Hop-*.AppImage
+./Hop-*.AppImage
+```
+
+**Debian / Ubuntu** — install the `.deb`; it registers Hop in the desktop menu:
+
+```bash
+sudo apt install ./Hop-*.deb
 ```
 
 **Android** — download the `.apk` and open it. Android always asks for the install confirmation; Hop never installs silently.
@@ -61,6 +67,8 @@ Hop needs a Gemini API key with Live API access. The key is entered in **Setting
 | Dev server | `GEMINI_API_KEY` in `.env.local`, proxied by Vite |
 
 The renderer never sees the long-lived key. It asks the native shell for a single-use, 30-minute Live token (2-minute window to start the session) and opens the WebSocket with that.
+
+Hop speaks through `gemini-3.8-live`, which Google offers on the free tier. To try another Live model, build with `VITE_LIVE_MODEL=models/<model>`. Free-tier keys are rate-limited; a "quota exceeded" error means that limit was reached, not that billing was enabled.
 
 ## Controls
 

@@ -48,7 +48,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-appimage
-          path: release/Hop-*.AppImage
+          path: |
+            release/Hop-*.AppImage
+            release/Hop-*.deb
           if-no-files-found: error
 
   android:
@@ -158,6 +160,7 @@ jobs:
         run: |
           mkdir -p release
           cp artifacts/linux-appimage/Hop-*.AppImage release/
+          cp artifacts/linux-appimage/Hop-*.deb release/
           if [ "$SIGNING_CONFIGURED" = "true" ]; then
             cp artifacts/android-apk/Hop-*.apk release/
           else
@@ -168,7 +171,7 @@ jobs:
       - name: Write checksums
         working-directory: release
         run: |
-          sha256sum Hop-*.AppImage Hop-*.apk update-manifest.json > SHA256SUMS
+          sha256sum Hop-*.AppImage Hop-*.deb Hop-*.apk update-manifest.json > SHA256SUMS
           cat SHA256SUMS
 
       - name: Publish GitHub release
@@ -176,7 +179,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           args=()
-          for file in release/Hop-*.AppImage release/Hop-*.apk release/update-manifest.json release/SHA256SUMS; do
+          for file in release/Hop-*.AppImage release/Hop-*.deb release/Hop-*.apk release/update-manifest.json release/SHA256SUMS; do
             args+=("$file")
           done
           gh release create "$VERSION" "${args[@]}" \

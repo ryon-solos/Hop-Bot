@@ -17,6 +17,10 @@ linux:
     - target: AppImage
       arch:
         - x64
+    - target: deb
+      arch:
+        - x64
+  maintainer: ryon-solos <ryon-solos@users.noreply.github.com>
   category: AudioVideo
   executableName: hop
   syncDesktopName: true

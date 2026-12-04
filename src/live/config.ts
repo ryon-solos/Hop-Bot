@@ -3,7 +3,10 @@ import type { LiveFunctionDeclaration, LiveSetup } from './protocol';
 import { hopActivities, hopMoods } from './signals';
 import { reactionEmoji } from '../character/reactions';
 
-export const LIVE_MODEL = 'models/gemini-3.8-live';
+// gemini-3.8-live is available on the free tier; override the build with
+// VITE_LIVE_MODEL to try another Live model without touching this file.
+export const LIVE_MODEL =
+  import.meta.env.VITE_LIVE_MODEL ?? 'models/gemini-3.8-live';
 export const LIVE_VOICE = 'Puck';
 
 export const hopSignalDeclaration: LiveFunctionDeclaration = {
