@@ -1843,3 +1843,142 @@ button {
     margin-left: 0;
   }
 }
+
+.updates {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.updates--quiet {
+  align-items: flex-start;
+}
+
+.updates--quiet p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--ink-dim);
+}
+
+.updates__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.updates__version {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--ink-faint);
+}
+
+.updates__version strong {
+  font-weight: 500;
+  color: var(--ink-soft);
+}
+
+.updates__ok {
+  margin: 0;
+  font-size: 11px;
+  color: #9ff7d2;
+}
+
+.updates__available {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid rgba(110, 244, 255, 0.24);
+  border-radius: 10px;
+  background: rgba(110, 244, 255, 0.045);
+}
+
+.updates__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.updates__head strong {
+  font-size: 12px;
+  font-weight: 520;
+  color: #d8fdff;
+}
+
+.updates__size {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  color: var(--ink-faint);
+}
+
+.updates__available p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ink-dim);
+  white-space: pre-line;
+}
+
+.updates__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.updates__manual {
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+.updates__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.05em;
+  color: var(--ink-dim);
+}
+
+.updates__bar {
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.updates__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--cyan);
+  box-shadow: 0 0 10px rgba(110, 244, 255, 0.6);
+  transition: width 160ms linear;
+}
+
+.updates__note {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: var(--ink-dim);
+}
+
+.updates__error {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.55;
+  color: #ff9b91;
+}
+
+.updates__hint {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.5;
+  color: var(--ink-faint);
+}

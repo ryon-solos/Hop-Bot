@@ -15,6 +15,7 @@ import { useFullscreen } from './hooks/useFullscreen';
 import { useLiveSession } from './hooks/useLiveSession';
 import { useIdleChrome } from './hooks/useIdleChrome';
 import { useReactions } from './hooks/useReactions';
+import { useUpdater } from './hooks/useUpdater';
 import {
   appendTurn,
   loadHistory,
@@ -26,24 +27,11 @@ import {
 } from './settings/storage';
 import './dev/debug';
 
+import { platformLabel } from './platform';
+
 type StageStyle = CSSProperties & {
   '--state-accent': string;
 };
-
-const platformLabel = (() => {
-  switch (window.hop?.platform) {
-    case 'linux':
-      return 'Linux desktop';
-    case 'android':
-      return 'Android';
-    case 'win32':
-      return 'Windows desktop';
-    case 'darwin':
-      return 'macOS desktop';
-    default:
-      return 'Web preview';
-  }
-})();
 
 function readOnboarded(): boolean {
   try {
@@ -67,6 +55,7 @@ export default function App() {
   );
 
   const credentials = useCredentials();
+  const updater = useUpdater();
   const { reactions, react } = useReactions();
   const { isFullscreen, supported, toggleFullscreen } = useFullscreen();
   const live = useLiveSession({
@@ -258,6 +247,17 @@ export default function App() {
         onSettingsChange={setSettings}
         history={history}
         onClearHistory={() => setHistory([])}
+        updates={{
+          supported: updater.supported,
+          status: updater.status,
+          checking: updater.checking,
+          installing: updater.installing,
+          progress: updater.progress,
+          message: updater.message,
+        }}
+        onCheckUpdates={() => void updater.check()}
+        onInstallUpdate={() => void updater.install()}
+        onOpenReleases={updater.openReleases}
       />
 
       {showOnboarding ? (

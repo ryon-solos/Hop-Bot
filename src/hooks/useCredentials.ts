@@ -14,6 +14,11 @@ const unsupported: CredentialState = {
   secure: false,
 };
 
+async function isAndroidApp(): Promise<boolean> {
+  const { isAndroidApp } = await import('../native/hopNative');
+  return isAndroidApp;
+}
+
 export function useCredentials() {
   const [state, setState] = useState<CredentialState>({
     supported: Boolean(window.hop?.getCredentialStatus),
@@ -25,16 +30,28 @@ export function useCredentials() {
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    if (!window.hop?.getCredentialStatus) {
-      setState(unsupported);
+    if (window.hop?.getCredentialStatus) {
+      try {
+        const status = await window.hop.getCredentialStatus();
+        setState({ supported: true, loaded: true, ...status });
+      } catch {
+        setState({ supported: true, loaded: true, configured: false, secure: false });
+      }
       return;
     }
-    try {
-      const status = await window.hop.getCredentialStatus();
-      setState({ supported: true, loaded: true, ...status });
-    } catch {
-      setState({ supported: true, loaded: true, configured: false, secure: false });
+
+    if (await isAndroidApp()) {
+      const { HopCredentials } = await import('../native/hopNative');
+      try {
+        const status = await HopCredentials.getStatus();
+        setState({ supported: true, loaded: true, ...status });
+      } catch {
+        setState({ supported: true, loaded: true, configured: false, secure: false });
+      }
+      return;
     }
+
+    setState(unsupported);
   }, []);
 
   useEffect(() => {
@@ -42,21 +59,30 @@ export function useCredentials() {
   }, [refresh]);
 
   const save = useCallback(async (key: string) => {
-    if (!window.hop?.setCredential) {
-      throw new Error(
-        'Saving a key requires the desktop app. In the browser preview, use .env.local.',
-      );
-    }
     setBusy(true);
     setError(null);
     try {
-      const status = await window.hop.setCredential(key);
-      setState({ supported: true, loaded: true, ...status });
-      return status;
+      if (window.hop?.setCredential) {
+        const status = await window.hop.setCredential(key);
+        setState({ supported: true, loaded: true, ...status });
+        return status;
+      }
+      if (await isAndroidApp()) {
+        const { HopCredentials } = await import('../native/hopNative');
+        const status = await HopCredentials.setApiKey({ key });
+        setState({ supported: true, loaded: true, ...status });
+        return status;
+      }
+      throw new Error(
+        'Saving a key requires the desktop or Android app. In the browser preview, use .env.local.',
+      );
     } catch (caught) {
       const message =
         caught instanceof Error
-          ? caught.message.replace(/^Error invoking remote method '[^']+': Error: /, '')
+          ? caught.message.replace(
+              /^Error invoking remote method '[^']+': Error: /,
+              '',
+            )
           : 'Could not save the API key.';
       setError(message);
       throw caught;
@@ -66,12 +92,17 @@ export function useCredentials() {
   }, []);
 
   const clear = useCallback(async () => {
-    if (!window.hop?.clearCredential) return;
     setBusy(true);
     setError(null);
     try {
-      const status = await window.hop.clearCredential();
-      setState({ supported: true, loaded: true, ...status });
+      if (window.hop?.clearCredential) {
+        const status = await window.hop.clearCredential();
+        setState({ supported: true, loaded: true, ...status });
+      } else if (await isAndroidApp()) {
+        const { HopCredentials } = await import('../native/hopNative');
+        const status = await HopCredentials.clearApiKey();
+        setState({ supported: true, loaded: true, ...status });
+      }
     } catch {
       setError('Could not clear the stored key.');
     } finally {

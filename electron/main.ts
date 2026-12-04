@@ -7,6 +7,12 @@ import {
   type LiveTokenResult,
 } from '../shared/live-token-result';
 import { CredentialStore } from './credentials';
+import {
+  checkForUpdates,
+  markUpdateHealthy,
+  openReleasesPage,
+  UpdateInstaller,
+} from './updater';
 
 const devServerUrl = process.env.VITE_DEV_SERVER_URL;
 
@@ -59,6 +65,7 @@ function registerPermissionHandlers(): void {
 
 function registerIpc(): void {
   const credentials = new CredentialStore();
+  const installer = new UpdateInstaller();
 
   ipcMain.handle('hop:get-live-token', async (): Promise<LiveTokenResult> => {
     const apiKey = credentials.getApiKey();
@@ -96,6 +103,24 @@ function registerIpc(): void {
     return credentials.status();
   });
 
+  ipcMain.handle('hop:check-updates', async () => {
+    const status = await checkForUpdates();
+    installer.remember(status);
+    return status;
+  });
+
+  ipcMain.handle('hop:install-update', (event) => {
+    return installer.install((progress) => {
+      if (!event.sender.isDestroyed()) {
+        event.sender.send('hop:update-progress', progress);
+      }
+    });
+  });
+
+  ipcMain.handle('hop:open-releases', () => {
+    openReleasesPage();
+  });
+
   ipcMain.handle('hop:toggle-fullscreen', (event) => {
     const window = BrowserWindow.fromWebContents(event.sender);
     if (!window) return false;
@@ -131,7 +156,10 @@ function createMainWindow(): void {
     },
   });
 
-  window.once('ready-to-show', () => window.show());
+  window.once('ready-to-show', () => {
+    window.show();
+    void markUpdateHealthy();
+  });
 
   window.on('enter-full-screen', () => {
     window.webContents.send('hop:fullscreen-changed', true);

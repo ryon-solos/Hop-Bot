@@ -1,0 +1,164 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPO: ryon-solos/Hop-Bot
+
+jobs:
+  linux:
+    name: Linux AppImage
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build AppImage
+        run: npm run package:linux
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-appimage
+          path: release/Hop-*.AppImage
+          if-no-files-found: error
+
+  android:
+    name: Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SIGNING_CONFIGURED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install dependencies and sync web assets
+        run: |
+          npm ci
+          npm run build:renderer
+          npx cap sync android
+
+      - name: Configure signing
+        if: env.SIGNING_CONFIGURED == 'true'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/hop.keystore
+          cat > android/keystore.properties <<EOF
+          storeFile=../hop.keystore
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          if [ "$SIGNING_CONFIGURED" = "true" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+
+      - name: Stage APK
+        run: |
+          mkdir -p stage
+          if [ "$SIGNING_CONFIGURED" = "true" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk "stage/Hop-${GITHUB_REF_NAME#v}.apk"
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk "stage/Hop-${GITHUB_REF_NAME#v}-debug.apk"
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: stage/Hop-*.apk
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [linux, android]
+    env:
+      VERSION: ${{ github.ref_name }}
+      SIGNING_CONFIGURED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify tag matches package.json
+        run: |
+          pkg_version="v$(node -p "require('./package.json').version")"
+          if [ "$pkg_version" != "$VERSION" ]; then
+            echo "Tag $VERSION does not match package.json version $pkg_version" >&2
+            exit 1
+          fi
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Build update manifest
+        env:
+          RELEASE_NOTES: ${{ vars.RELEASE_NOTES }}
+        run: |
+          mkdir -p release
+          cp artifacts/linux-appimage/Hop-*.AppImage release/
+          if [ "$SIGNING_CONFIGURED" = "true" ]; then
+            cp artifacts/android-apk/Hop-*.apk release/
+          else
+            cp artifacts/android-apk/Hop-*-debug.apk release/
+          fi
+          node scripts/make-manifest.mjs --version "${VERSION#v}" --tag "$VERSION"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          args=()
+          for file in release/Hop-*.AppImage release/Hop-*.apk release/update-manifest.json; do
+            args+=("$file")
+          done
+          gh release create "$VERSION" "${args[@]}" \
+            --repo "$REPO" \
+            --title "Hop ${VERSION#v}" \
+            --notes "Hop ${VERSION#v}. See the README for install steps and tested platforms."

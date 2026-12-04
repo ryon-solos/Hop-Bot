@@ -5,6 +5,8 @@ import {
   type HopSettings,
 } from '../settings/storage';
 import { ApiKeyForm } from './ApiKeyForm';
+import { UpdatePanel } from './UpdatePanel';
+import { platformLabel } from '../platform';
 
 interface SettingsPanelProps {
   readonly open: boolean;
@@ -23,6 +25,17 @@ interface SettingsPanelProps {
   readonly onSettingsChange: (settings: HopSettings) => void;
   readonly history: readonly HistoryTurn[];
   readonly onClearHistory: () => void;
+  readonly updates: {
+    readonly supported: boolean;
+    readonly status: import('../../shared/updates').UpdateStatus | null;
+    readonly checking: boolean;
+    readonly installing: boolean;
+    readonly progress: import('../../shared/updates').DownloadProgress | null;
+    readonly message: string | null;
+  };
+  readonly onCheckUpdates: () => void;
+  readonly onInstallUpdate: () => void;
+  readonly onOpenReleases: () => void;
 }
 
 function Switch({
@@ -65,6 +78,10 @@ export function SettingsPanel({
   onSettingsChange,
   history,
   onClearHistory,
+  updates,
+  onCheckUpdates,
+  onInstallUpdate,
+  onOpenReleases,
 }: SettingsPanelProps) {
   const [confirmClear, setConfirmClear] = useState(false);
 
@@ -200,6 +217,22 @@ export function SettingsPanel({
             )}
           </section>
 
+          <section className="settings__section">
+            <h3>Updates</h3>
+            <UpdatePanel
+              supported={updates.supported}
+              version={version}
+              status={updates.status}
+              checking={updates.checking}
+              installing={updates.installing}
+              progress={updates.progress}
+              message={updates.message}
+              onCheck={onCheckUpdates}
+              onInstall={onInstallUpdate}
+              onOpenReleases={onOpenReleases}
+            />
+          </section>
+
           <section className="settings__section settings__section--about">
             <h3>About</h3>
             <dl>
@@ -209,15 +242,15 @@ export function SettingsPanel({
               </div>
               <div>
                 <dt>Platform</dt>
-                <dd>{window.hop?.platform ?? 'web preview'}</dd>
+                <dd>{platformLabel}</dd>
               </div>
               <div>
                 <dt>Model</dt>
                 <dd>gemini-3.8-live</dd>
               </div>
               <div>
-                <dt>Updates</dt>
-                <dd>Cloud updates arrive in a later build.</dd>
+                <dt>Update channel</dt>
+                <dd>Stable</dd>
               </div>
             </dl>
           </section>

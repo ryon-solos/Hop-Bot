@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Hop</string>
+    <string name="title_activity_main">Hop</string>
+    <string name="package_name">com.ryonsolos.hop</string>
+    <string name="custom_url_scheme">com.ryonsolos.hop</string>
+</resources>
