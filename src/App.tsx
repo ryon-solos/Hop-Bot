@@ -212,6 +212,7 @@ export default function App() {
           muted={live.muted}
           level={live.level}
           error={live.error}
+          notice={live.notice}
           onStart={() => void live.connect()}
           onStop={() => {
             setSources([]);
@@ -219,6 +220,7 @@ export default function App() {
           }}
           onToggleMute={live.toggleMute}
           onDismissError={live.clearError}
+          onDismissNotice={live.clearNotice}
         />
       </main>
 

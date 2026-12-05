@@ -40,6 +40,8 @@ export const hopSignalDeclaration: LiveFunctionDeclaration = {
 export interface BuildSetupOptions {
   readonly resumeHandle?: string;
   readonly personality?: string;
+  /** Google Search grounding is rejected on some plans; leave it out. */
+  readonly webSearch?: boolean;
 }
 
 export function buildLiveSetup(options: BuildSetupOptions = {}): LiveSetup {
@@ -58,10 +60,13 @@ export function buildLiveSetup(options: BuildSetupOptions = {}): LiveSetup {
       systemInstruction: {
         parts: [{ text: options.personality ?? hopPersonality }],
       },
-      tools: [
-        { googleSearch: {} },
-        { functionDeclarations: [hopSignalDeclaration] },
-      ],
+      tools:
+        options.webSearch === false
+          ? [{ functionDeclarations: [hopSignalDeclaration] }]
+          : [
+              { googleSearch: {} },
+              { functionDeclarations: [hopSignalDeclaration] },
+            ],
       realtimeInputConfig: {
         automaticActivityDetection: {
           disabled: false,

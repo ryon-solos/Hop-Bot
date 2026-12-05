@@ -7,10 +7,12 @@ interface SessionControlsProps {
   readonly muted: boolean;
   readonly level: number;
   readonly error: string | null;
+  readonly notice: string | null;
   readonly onStart: () => void;
   readonly onStop: () => void;
   readonly onToggleMute: () => void;
   readonly onDismissError: () => void;
+  readonly onDismissNotice: () => void;
 }
 
 type MeterStyle = CSSProperties & {
@@ -67,10 +69,12 @@ export function SessionControls({
   muted,
   level,
   error,
+  notice,
   onStart,
   onStop,
   onToggleMute,
   onDismissError,
+  onDismissNotice,
 }: SessionControlsProps) {
   const connecting = state === 'connecting';
   const meterStyle: MeterStyle = {
@@ -87,6 +91,19 @@ export function SessionControls({
             type="button"
             onClick={onDismissError}
             aria-label="Dismiss error"
+          >
+            ×
+          </button>
+        </div>
+      ) : null}
+
+      {notice ? (
+        <div className="dock__notice" role="status" data-testid="session-notice">
+          <p>{notice}</p>
+          <button
+            type="button"
+            onClick={onDismissNotice}
+            aria-label="Dismiss notice"
           >
             ×
           </button>

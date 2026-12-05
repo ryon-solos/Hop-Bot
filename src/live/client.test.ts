@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tonePcm, pcm16ToBase64 } from '../audio/pcm';
-import { LiveSession, type AudioOutput } from './client';
+import {
+  LiveSession,
+  resetWebSearchAvailability,
+  type AudioOutput,
+} from './client';
 import type {
   LiveClientMessage,
   LiveServerMessage,
@@ -85,7 +89,8 @@ function createHarness() {
   const reactions: unknown[] = [];
   const sourceSets: unknown[] = [];
   const errors: string[] = [];
-  let transport: FakeTransport | null = null;
+  const notices: string[] = [];
+  const transports: FakeTransport[] = [];
   const player = new FakePlayer();
 
   const session = new LiveSession({
@@ -98,9 +103,11 @@ function createHarness() {
       onReaction: (signal) => reactions.push(signal),
       onSources: (sources) => sourceSets.push(sources),
       onError: (message) => errors.push(message),
+      onNotice: (message) => notices.push(message),
     },
     createTransport: (handlers) => {
-      transport = new FakeTransport(handlers);
+      const transport = new FakeTransport(handlers);
+      transports.push(transport);
       return transport;
     },
   });
@@ -112,7 +119,10 @@ function createHarness() {
     reactions,
     sourceSets,
     errors,
+    notices,
+    transports,
     getTransport: () => {
+      const transport = transports.at(-1);
       if (!transport) throw new Error('Transport not created');
       return transport;
     },
@@ -122,6 +132,7 @@ function createHarness() {
 describe('LiveSession', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    resetWebSearchAvailability();
   });
 
   afterEach(() => {
@@ -146,6 +157,35 @@ describe('LiveSession', () => {
           message.clientContent.turns[0].parts[0].text.includes('Greet'),
       ),
     ).toBe(true);
+  });
+
+  it('reconnects without web search when the plan rejects grounding', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const first = harness.getTransport();
+    const firstSetup = first.sent[0] as unknown as {
+      setup: { tools: unknown[] };
+    };
+    expect(firstSetup.setup.tools).toHaveLength(2);
+
+    first.emitClose({
+      code: 1011,
+      reason: 'You exceeded your current quota, please check your plan',
+      clean: true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(harness.notices).toHaveLength(1);
+    expect(harness.transports).toHaveLength(2);
+    const second = harness.getTransport();
+    const secondSetup = second.sent[0] as unknown as {
+      setup: { tools: unknown[] };
+    };
+    expect(secondSetup.setup.tools).toHaveLength(1);
+    expect(secondSetup.setup.tools[0]).toHaveProperty('functionDeclarations');
+
+    second.emit({ setupComplete: {} });
+    expect(harness.states.at(-1)).toBe('listening');
   });
 
   it('plays audio, flushes on interruption, and recovers to listening', async () => {

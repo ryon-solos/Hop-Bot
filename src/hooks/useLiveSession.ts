@@ -23,6 +23,7 @@ export function useLiveSession(options: LiveSessionHookOptions) {
   const [muted, setMuted] = useState(false);
   const [liveState, setLiveState] = useState<CharacterState>('idle');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [level, setLevel] = useState(0);
   const sessionRef = useRef<LiveSession | null>(null);
   const idleRef = useRef<IdleCompanion | null>(null);
@@ -46,6 +47,7 @@ export function useLiveSession(options: LiveSessionHookOptions) {
       await existing.stop();
     }
     setError(null);
+    setNotice(null);
 
     const params = new URLSearchParams(window.location.search);
     const mock = import.meta.env.DEV && params.has('mock');
@@ -72,6 +74,7 @@ export function useLiveSession(options: LiveSessionHookOptions) {
         onReaction: (signal) => optionsRef.current.onReaction(signal),
         onSources: (sources) => optionsRef.current.onSources(sources),
         onTurn: (turn) => optionsRef.current.onTurn?.(turn),
+        onNotice: (message) => setNotice(message),
         onError: (message) => {
           setError(message);
           optionsRef.current.onState('error');
@@ -150,11 +153,13 @@ export function useLiveSession(options: LiveSessionHookOptions) {
     connected,
     muted,
     error,
+    notice,
     level,
     connect,
     disconnect,
     toggleMute,
     clearError: () => setError(null),
+    clearNotice: () => setNotice(null),
   };
 }
 

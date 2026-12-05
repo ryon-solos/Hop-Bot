@@ -13,6 +13,13 @@ describe('live setup', () => {
     ]);
   });
 
+  it('drops Google Search grounding when the plan does not allow it', () => {
+    const setup = buildLiveSetup({ webSearch: false });
+    expect(setup.setup.tools).toEqual([
+      { functionDeclarations: [hopSignalDeclaration] },
+    ]);
+  });
+
   it('ships the personality as the system instruction', () => {
     const setup = buildLiveSetup();
     expect(setup.setup.systemInstruction.parts[0].text).toContain('You are Hop.');

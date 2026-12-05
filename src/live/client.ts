@@ -40,6 +40,7 @@ export interface LiveSessionEvents {
   readonly onReaction: (signal: HopSignal) => void;
   readonly onSources: (sources: readonly WebSource[]) => void;
   readonly onError: (message: string) => void;
+  readonly onNotice?: (message: string) => void;
   readonly onTurn?: (turn: ConversationTurn) => void;
   readonly onLevel?: (level: number) => void;
 }
@@ -64,6 +65,18 @@ export interface ConversationTurn {
 }
 
 const MAX_RECONNECTS = 2;
+const QUOTA_CLOSE = /quota|exceeded|billing|resource_exhausted/i;
+
+/**
+ * Google rejects the whole setup when Google Search grounding is not part of
+ * the key's plan, so the first such rejection drops grounding for the rest of
+ * the app run. A restart re-probes it.
+ */
+let webSearchAvailable = true;
+
+export function resetWebSearchAvailability(): void {
+  webSearchAvailable = true;
+}
 
 export class LiveSession {
   private readonly options: LiveSessionOptions;
@@ -77,6 +90,7 @@ export class LiveSession {
   private muted = false;
   private resumeHandle: string | undefined;
   private reconnectAttempts = 0;
+  private retriedWithoutSearch = false;
   private awaitingTurn = false;
   private interruptedTimer: ReturnType<typeof setTimeout> | undefined;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
@@ -109,6 +123,7 @@ export class LiveSession {
     this.intentionalClose = false;
     this.setupComplete = false;
     this.reconnectAttempts = 0;
+    this.retriedWithoutSearch = false;
     this.setState('connecting');
 
     try {
@@ -133,7 +148,12 @@ export class LiveSession {
         this.options.mock ? 'mock://live' : liveSocketUrl(token),
       );
 
-      transport.send(buildLiveSetup({ personality: this.options.personality }));
+      transport.send(
+        buildLiveSetup({
+          personality: this.options.personality,
+          webSearch: webSearchAvailable,
+        }),
+      );
     } catch (error) {
       await this.cleanup();
       this.setState('error');
@@ -353,7 +373,22 @@ export class LiveSession {
     // A socket that closes before setup completes never retries, so without
     // this the app waits on "Connecting…" forever with the mic still open.
     if (!this.active) {
-      if (!this.setupComplete) this.fail(detail);
+      if (!this.setupComplete) {
+        if (
+          webSearchAvailable &&
+          !this.retriedWithoutSearch &&
+          QUOTA_CLOSE.test(info.reason)
+        ) {
+          this.retriedWithoutSearch = true;
+          webSearchAvailable = false;
+          this.events.onNotice?.(
+            'Web search is not available on this Gemini plan. Hop is continuing without it.',
+          );
+          void this.retryWithoutSearch();
+          return;
+        }
+        this.fail(detail);
+      }
       return;
     }
 
@@ -371,6 +406,35 @@ export class LiveSession {
     this.events.onError(message);
     this.setState('error');
     void this.cleanup();
+  }
+
+  /**
+   * Re-opens the session without Google Search grounding after a plan rejects
+   * it, keeping the microphone and player alive so the user sees a reconnect
+   * instead of an error.
+   */
+  private async retryWithoutSearch(): Promise<void> {
+    this.transport?.close();
+    this.transport = null;
+    this.setupComplete = false;
+    this.setState('connecting');
+
+    try {
+      const token = await this.options.getToken();
+      const transport = this.createTransport();
+      this.transport = transport;
+      await transport.connect(
+        this.options.mock ? 'mock://live' : liveSocketUrl(token),
+      );
+      transport.send(
+        buildLiveSetup({
+          personality: this.options.personality,
+          webSearch: false,
+        }),
+      );
+    } catch (error) {
+      this.fail(normalizeError(error).message);
+    }
   }
 
   private handleTransportError(error: Error): void {
@@ -411,6 +475,7 @@ export class LiveSession {
         buildLiveSetup({
           personality: this.options.personality,
           resumeHandle: this.resumeHandle,
+          webSearch: webSearchAvailable,
         }),
       );
     } catch (error) {
