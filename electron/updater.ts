@@ -31,10 +31,19 @@ export interface InstallResult {
 
 type ProgressListener = (progress: DownloadProgress) => void;
 
+function isDebInstall(): boolean {
+  return (
+    process.platform === 'linux' &&
+    !process.env.APPIMAGE &&
+    app.isPackaged &&
+    process.execPath.startsWith('/opt/Hop/')
+  );
+}
+
 function currentPlatform(): UpdatePlatform | null {
   switch (process.platform) {
     case 'linux':
-      return 'linux';
+      return isDebInstall() ? 'linux-deb' : 'linux';
     case 'win32':
       return 'win32';
     case 'android':
@@ -49,7 +58,9 @@ export function manifestUrl(): string {
 }
 
 export function canAutoInstall(): boolean {
-  if (process.platform === 'linux') return Boolean(process.env.APPIMAGE);
+  if (process.platform === 'linux') {
+    return Boolean(process.env.APPIMAGE) || isDebInstall();
+  }
   return false;
 }
 
@@ -130,6 +141,9 @@ export class UpdateInstaller {
     if (!pending) {
       return { ok: false, message: 'Check for updates before installing.' };
     }
+    if (isDebInstall()) {
+      return installDeb(pending, onProgress);
+    }
     if (process.platform !== 'linux' || !process.env.APPIMAGE) {
       return {
         ok: false,
@@ -179,6 +193,123 @@ export class UpdateInstaller {
       };
     }
   }
+}
+
+async function installDeb(
+  pending: Extract<UpdateStatus, { kind: 'available' }>,
+  onProgress: ProgressListener,
+): Promise<InstallResult> {
+  const work = path.join(app.getPath('userData'), 'updates', pending.version);
+  const debPath = path.join(work, 'Hop.update.deb');
+
+  try {
+    await mkdir(work, { recursive: true });
+    await download(pending.url, debPath, pending.sha256, pending.size, onProgress);
+
+    const installed = await installWithPrivileges(debPath);
+    if (!installed.ok) return installed;
+
+    app.relaunch();
+    setTimeout(() => app.quit(), 400);
+    return { ok: true, message: 'Update installed. Hop is restarting.' };
+  } catch (error) {
+    return {
+      ok: false,
+      message:
+        error instanceof Error
+          ? error.message
+          : 'The update could not be installed.',
+    };
+  }
+}
+
+async function installWithPrivileges(file: string): Promise<InstallResult> {
+  if (process.getuid?.() === 0) {
+    return runCommand('dpkg', ['-i', file], 5 * 60_000);
+  }
+
+  const sudo = await runCommand('sudo', ['-n', 'dpkg', '-i', file], 20_000);
+  if (sudo.ok) return sudo;
+
+  const pkexec = await runCommand(
+    'pkexec',
+    ['--disable-internal-agent', 'dpkg', '-i', file],
+    10 * 60_000,
+  );
+  if (pkexec.ok) return pkexec;
+
+  return /not installed|no polkit|not found/i.test(pkexec.message)
+    ? {
+        ok: false,
+        message:
+          'Hop could not find a system installer (pkexec). Download the new version from the releases page.',
+      }
+    : pkexec;
+}
+
+function runCommand(
+  command: string,
+  args: string[],
+  timeoutMs: number,
+): Promise<InstallResult> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let stderr = '';
+    let timer: NodeJS.Timeout | undefined;
+
+    const finish = (result: InstallResult) => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      resolve(result);
+    };
+
+    const child = spawn(command, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+
+    timer = setTimeout(() => {
+      child.kill('SIGKILL');
+      finish({ ok: false, message: 'The installer timed out.' });
+    }, timeoutMs);
+
+    child.stderr?.on('data', (chunk) => {
+      stderr = (stderr + String(chunk)).slice(-800);
+    });
+
+    child.on('error', (error) => {
+      finish({
+        ok: false,
+        message:
+          (error as NodeJS.ErrnoException).code === 'ENOENT'
+            ? `${command} is not installed.`
+            : error.message,
+      });
+    });
+
+    child.on('close', (code) => {
+      if (code === 0) {
+        finish({ ok: true, message: 'Installed.' });
+        return;
+      }
+      finish({ ok: false, message: describeExit(code, stderr) });
+    });
+  });
+}
+
+function describeExit(code: number | null, stderr: string): string {
+  if (code === 126) {
+    return 'Authorization was cancelled, or no system authorization agent is running.';
+  }
+  if (code === 127) {
+    return 'The system package manager was not found.';
+  }
+  const line = stderr
+    .split('\n')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .at(-1);
+  return line
+    ? line.slice(0, 240)
+    : `The installer exited with code ${code ?? 'unknown'}.`;
 }
 
 async function download(

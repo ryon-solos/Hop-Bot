@@ -146,6 +146,33 @@ describe('update status', () => {
     ).toEqual({ kind: 'current', version: '0.2.0' });
   });
 
+  it('resolves the deb artifact for package installs', () => {
+    const parsed = parseManifest(
+      manifest({
+        platforms: {
+          linux: {
+            url: 'https://example.com/Hop.AppImage',
+            sha256: digest,
+          },
+          'linux-deb': {
+            url: 'https://example.com/Hop.deb',
+            sha256: digest,
+          },
+        },
+      }),
+    );
+    expect(parsed?.platforms['linux-deb']?.url).toBe(
+      'https://example.com/Hop.deb',
+    );
+    expect(
+      resolveUpdateStatus('0.1.0', parsed!, 'linux-deb', true),
+    ).toMatchObject({
+      kind: 'available',
+      url: 'https://example.com/Hop.deb',
+      canAutoInstall: true,
+    });
+  });
+
   it('resolves relative asset urls against the manifest', () => {
     expect(
       resolveManifestUrl(

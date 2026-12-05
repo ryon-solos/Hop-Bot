@@ -31,10 +31,14 @@ describe('settings storage', () => {
     const storage = new MemoryStorage();
     expect(loadSettings(storage)).toEqual(defaultSettings);
 
-    saveSettings({ idleSpeech: false, saveHistory: false }, storage);
+    saveSettings(
+      { idleSpeech: false, saveHistory: false, autoUpdate: false },
+      storage,
+    );
     expect(loadSettings(storage)).toEqual({
       idleSpeech: false,
       saveHistory: false,
+      autoUpdate: false,
     });
   });
 

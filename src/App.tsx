@@ -55,7 +55,7 @@ export default function App() {
   );
 
   const credentials = useCredentials();
-  const updater = useUpdater();
+  const updater = useUpdater({ autoUpdate: settings.autoUpdate });
   const { reactions, react } = useReactions();
   const { isFullscreen, supported, toggleFullscreen } = useFullscreen();
   const live = useLiveSession({

@@ -1,7 +1,7 @@
 export const UPDATE_REPO = 'ryon-solos/Hop-Bot';
 export const UPDATE_MANIFEST_URL = `https://github.com/${UPDATE_REPO}/releases/latest/download/update-manifest.json`;
 
-export type UpdatePlatform = 'linux' | 'android' | 'win32';
+export type UpdatePlatform = 'linux' | 'linux-deb' | 'android' | 'win32';
 
 export interface UpdateArtifact {
   readonly url: string;
@@ -97,7 +97,7 @@ export function parseManifest(value: unknown): UpdateManifest | null {
   if (!rawPlatforms || typeof rawPlatforms !== 'object') return null;
 
   const platforms: Partial<Record<UpdatePlatform, UpdateArtifact>> = {};
-  for (const platform of ['linux', 'android', 'win32'] as const) {
+  for (const platform of ['linux', 'linux-deb', 'android', 'win32'] as const) {
     const artifact = (rawPlatforms as Record<string, unknown>)[platform];
     if (artifact === undefined) continue;
     const parsed = parseArtifact(artifact);

@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DownloadProgress, UpdateStatus } from '../../shared/updates';
 
 type UpdaterKind = 'unsupported' | 'electron' | 'android';
+type AvailableUpdate = Extract<UpdateStatus, { kind: 'available' }>;
 
-export function useUpdater() {
+export function useUpdater(options: { autoUpdate?: boolean } = {}) {
+  const autoUpdate = options.autoUpdate ?? false;
   const [kind, setKind] = useState<UpdaterKind>('unsupported');
   const [status, setStatus] = useState<UpdateStatus | null>(null);
   const [checking, setChecking] = useState(false);
@@ -34,59 +36,100 @@ export function useUpdater() {
     });
   }, []);
 
-  const check = useCallback(async () => {
+  const check = useCallback(async (): Promise<UpdateStatus | null> => {
     setChecking(true);
     setMessage(null);
     try {
       if (kind === 'electron' && window.hop?.checkForUpdates) {
-        setStatus(await window.hop.checkForUpdates());
-        return;
+        const next = await window.hop.checkForUpdates();
+        setStatus(next);
+        return next;
       }
       if (kind === 'android') {
         const { checkNativeUpdates } = await import('../native/hopNative');
-        setStatus(await checkNativeUpdates(__APP_VERSION__));
-        return;
+        const next = await checkNativeUpdates(__APP_VERSION__);
+        setStatus(next);
+        return next;
       }
+      return null;
     } catch {
-      setStatus({
+      const error: UpdateStatus = {
         kind: 'error',
         message: 'The update check failed unexpectedly.',
-      });
+      };
+      setStatus(error);
+      return error;
     } finally {
       setChecking(false);
     }
   }, [kind]);
 
-  const install = useCallback(async () => {
-    setInstalling(true);
-    setProgress(null);
-    setMessage(null);
-    try {
-      if (kind === 'electron' && window.hop?.installUpdate) {
-        const result = await window.hop.installUpdate();
-        setMessage(result.message);
+  const install = useCallback(
+    async (target?: AvailableUpdate) => {
+      const pending =
+        target ?? (status?.kind === 'available' ? status : null);
+      if (!pending) {
+        setMessage('Check for updates before installing.');
         return;
       }
-      if (kind === 'android' && status?.kind === 'available') {
-        const { HopUpdater } = await import('../native/hopNative');
-        const result = await HopUpdater.install({
-          url: status.url,
-          sha256: status.sha256,
-          version: status.version,
-        });
-        if (result.needsPermission) {
-          await HopUpdater.openInstallSettings();
+
+      setInstalling(true);
+      setProgress(null);
+      setMessage(null);
+      try {
+        if (kind === 'electron' && window.hop?.installUpdate) {
+          const result = await window.hop.installUpdate();
+          setMessage(result.message);
+          return;
         }
-        setMessage(result.message);
-        return;
+        if (kind === 'android') {
+          const { HopUpdater } = await import('../native/hopNative');
+          const result = await HopUpdater.install({
+            url: pending.url,
+            sha256: pending.sha256,
+            version: pending.version,
+          });
+          if (result.needsPermission) {
+            await HopUpdater.openInstallSettings();
+          }
+          setMessage(result.message);
+          return;
+        }
+        setMessage('This build cannot install updates automatically.');
+      } catch {
+        setMessage('The update could not be installed.');
+      } finally {
+        setInstalling(false);
       }
-      setMessage('Check for updates before installing.');
-    } catch {
-      setMessage('The update could not be installed.');
-    } finally {
-      setInstalling(false);
-    }
-  }, [kind, status]);
+    },
+    [kind, status],
+  );
+
+  const checkRef = useRef(check);
+  const installRef = useRef(install);
+  checkRef.current = check;
+  installRef.current = install;
+
+  useEffect(() => {
+    if (!autoUpdate || kind === 'unsupported') return;
+    let cancelled = false;
+
+    const run = async () => {
+      const next = await checkRef.current();
+      if (cancelled || !next) return;
+      if (next.kind === 'available' && next.canAutoInstall) {
+        await installRef.current(next);
+      }
+    };
+
+    const first = window.setTimeout(() => void run(), 12_000);
+    const repeat = window.setInterval(() => void run(), 6 * 60 * 60_000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(first);
+      window.clearInterval(repeat);
+    };
+  }, [autoUpdate, kind]);
 
   const openReleases = useCallback(() => {
     if (window.hop?.openReleases) {

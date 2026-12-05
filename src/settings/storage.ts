@@ -1,6 +1,7 @@
 export interface HopSettings {
   readonly idleSpeech: boolean;
   readonly saveHistory: boolean;
+  readonly autoUpdate: boolean;
 }
 
 export interface HistoryTurn {
@@ -13,6 +14,7 @@ export interface HistoryTurn {
 export const defaultSettings: HopSettings = {
   idleSpeech: true,
   saveHistory: true,
+  autoUpdate: true,
 };
 
 const SETTINGS_KEY = 'hop.settings.v1';
@@ -50,6 +52,10 @@ export function loadSettings(
         typeof parsed.saveHistory === 'boolean'
           ? parsed.saveHistory
           : defaultSettings.saveHistory,
+      autoUpdate:
+        typeof parsed.autoUpdate === 'boolean'
+          ? parsed.autoUpdate
+          : defaultSettings.autoUpdate,
     };
   } catch {
     return defaultSettings;

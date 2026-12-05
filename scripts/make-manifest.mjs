@@ -57,7 +57,7 @@ function parseArgs(argv) {
 function printHelp() {
   console.log(`Usage: node scripts/make-manifest.mjs [options] [artifacts...]
 
-Builds release/update-manifest.json from the AppImage and APK.
+Builds release/update-manifest.json from the AppImage, deb and APK.
 
   --version <semver>     Release version (default: package.json version)
   --tag <vX.Y.Z>         GitHub tag (default: v<version>)
@@ -103,7 +103,7 @@ async function collectFiles(directory) {
   return entries
     .filter((entry) => entry.isFile())
     .map((entry) => path.join(directory, entry.name))
-    .filter((file) => /\.(AppImage|apk)$/i.test(file));
+    .filter((file) => /\.(AppImage|deb|apk)$/i.test(file));
 }
 
 async function main() {
@@ -117,7 +117,7 @@ async function main() {
   const versionCode = options.versionCode ?? (await androidVersionCode());
 
   if (files.length === 0) {
-    throw new Error('No AppImage or APK artifacts found.');
+    throw new Error('No AppImage, deb or APK artifacts found.');
   }
 
   const platforms = {};
@@ -139,6 +139,8 @@ async function main() {
 
     if (/\.AppImage$/i.test(file)) {
       platforms.linux = artifact;
+    } else if (/\.deb$/i.test(file)) {
+      platforms['linux-deb'] = artifact;
     } else if (/\.apk$/i.test(file)) {
       if (!versionCode) {
         throw new Error(

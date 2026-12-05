@@ -48,6 +48,8 @@ chmod +x Hop-*.AppImage
 sudo apt install ./Hop-*.deb
 ```
 
+From v0.1.3 on, **Settings → Updates** downloads and installs new releases in place; Ubuntu asks for your password once per update.
+
 **Android** — download the `.apk` and open it. Android always asks for the install confirmation; Hop never installs silently.
 
 Each release ships `update-manifest.json` and `SHA256SUMS`. To check a download by hand:
@@ -140,7 +142,7 @@ build/              Packaging resources
 
 1. Bump `version` in `package.json`.
 2. Tag `v<version>` and push the tag — the tag must match `package.json` or the workflow fails.
-3. `release.yml` builds the AppImage and the APK, writes `update-manifest.json` with per-platform SHA-256 hashes, writes `SHA256SUMS`, and publishes everything as a GitHub release.
+3. `release.yml` builds the AppImage, the deb and the APK, writes `update-manifest.json` with per-platform SHA-256 hashes, writes `SHA256SUMS`, and publishes everything as a GitHub release.
 
 Android releases are signed when these repository secrets exist; otherwise CI publishes an unsigned debug APK that is deliberately left out of the update manifest:
 

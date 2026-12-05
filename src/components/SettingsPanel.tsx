@@ -219,6 +219,14 @@ export function SettingsPanel({
 
           <section className="settings__section">
             <h3>Updates</h3>
+            <Switch
+              label="Automatic updates"
+              description="Download and install new versions without asking."
+              checked={settings.autoUpdate}
+              onChange={(autoUpdate) =>
+                onSettingsChange({ ...settings, autoUpdate })
+              }
+            />
             <UpdatePanel
               supported={updates.supported}
               version={version}
