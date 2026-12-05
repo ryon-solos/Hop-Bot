@@ -112,6 +112,15 @@ export interface LiveAudioInput {
   };
 }
 
+export interface LiveVideoInput {
+  readonly realtimeInput: {
+    readonly mediaChunks: readonly {
+      readonly mimeType: string;
+      readonly data: string;
+    }[];
+  };
+}
+
 export interface LiveToolResponse {
   readonly toolResponse: {
     readonly functionResponses: readonly {
@@ -126,4 +135,5 @@ export type LiveClientMessage =
   | LiveSetup
   | LiveClientContent
   | LiveAudioInput
+  | LiveVideoInput
   | LiveToolResponse;

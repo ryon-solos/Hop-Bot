@@ -159,6 +159,30 @@ describe('LiveSession', () => {
     ).toBe(true);
   });
 
+  it('sends camera frames as realtime media only after setup', async () => {
+    const harness = createHarness();
+    await harness.session.start();
+    const transport = harness.getTransport();
+
+    harness.session.sendVideoFrame('frame-before-setup');
+    expect(
+      transport.sent.some(
+        (message) =>
+          'realtimeInput' in message &&
+          'mediaChunks' in message.realtimeInput,
+      ),
+    ).toBe(false);
+
+    transport.emit({ setupComplete: {} });
+    harness.session.sendVideoFrame('frame-data');
+
+    expect(transport.sent.at(-1)).toEqual({
+      realtimeInput: {
+        mediaChunks: [{ mimeType: 'image/jpeg', data: 'frame-data' }],
+      },
+    });
+  });
+
   it('reconnects without web search when the plan rejects grounding', async () => {
     const harness = createHarness();
     await harness.session.start();

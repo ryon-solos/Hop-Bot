@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react';
+import { CameraDock } from './components/CameraDock';
 import { CharacterStage } from './components/CharacterStage';
 import { DebugPanel } from './components/DebugPanel';
 import { DialogueRail } from './components/DialogueRail';
@@ -10,6 +17,7 @@ import { EmojiReactions } from './components/EmojiReactions';
 import { TopBar } from './components/TopBar';
 import { characterStateMeta, type CharacterState } from './character/states';
 import type { WebSource } from './live/sources';
+import { useCamera } from './hooks/useCamera';
 import { useCredentials } from './hooks/useCredentials';
 import { useFullscreen } from './hooks/useFullscreen';
 import { useLiveSession } from './hooks/useLiveSession';
@@ -69,6 +77,19 @@ export default function App() {
       }
     },
   });
+
+  const camera = useCamera({ onFrame: live.sendCameraFrame });
+  const cameraNudged = useRef(false);
+
+  useEffect(() => {
+    if (camera.status !== 'live') {
+      cameraNudged.current = false;
+      return;
+    }
+    if (cameraNudged.current || !live.connected || state !== 'listening') return;
+    cameraNudged.current = true;
+    live.promptCamera();
+  }, [camera.status, live.connected, live.promptCamera, state]);
 
   const isMock =
     import.meta.env.DEV &&
@@ -223,6 +244,14 @@ export default function App() {
           onDismissNotice={live.clearNotice}
         />
       </main>
+
+      <CameraDock
+        enabled={camera.enabled}
+        status={camera.status}
+        error={camera.error}
+        videoRef={camera.videoRef}
+        onToggle={camera.toggle}
+      />
 
       <EmojiReactions reactions={reactions} />
 

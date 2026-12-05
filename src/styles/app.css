@@ -2019,3 +2019,162 @@ button {
   line-height: 1.5;
   color: var(--ink-faint);
 }
+
+.camera {
+  position: fixed;
+  right: clamp(16px, 3vw, 34px);
+  bottom: clamp(78px, 11vh, 108px);
+  z-index: 30;
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.camera > * {
+  pointer-events: auto;
+}
+
+.camera__launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px 9px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.012)),
+    rgba(8, 12, 16, 0.68);
+  box-shadow:
+    0 14px 38px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  color: var(--ink-dim);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    color 200ms ease,
+    border-color 200ms ease,
+    transform 200ms ease;
+}
+
+.camera__launch:hover {
+  color: var(--ink);
+  border-color: rgba(110, 244, 255, 0.45);
+  transform: translateY(-1px);
+}
+
+.camera__panel {
+  position: relative;
+  width: clamp(164px, 18vw, 214px);
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: rgba(5, 8, 11, 0.82);
+  box-shadow:
+    0 20px 54px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  animation: camera-in 320ms var(--ease-out);
+}
+
+.camera__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  background: #04070a;
+}
+
+.camera__badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(4, 8, 11, 0.66);
+  backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.66);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+}
+
+.camera__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.32);
+}
+
+.camera__badge[data-live='true'] .camera__dot {
+  background: var(--cyan);
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+.camera__close {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: rgba(5, 9, 12, 0.68);
+  backdrop-filter: blur(8px);
+  color: rgba(255, 255, 255, 0.78);
+  cursor: pointer;
+  transition:
+    color 180ms ease,
+    border-color 180ms ease;
+}
+
+.camera__close:hover {
+  color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.34);
+}
+
+.camera__message {
+  position: absolute;
+  inset: 34px 8px 8px;
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 8px 9px;
+  overflow: auto;
+  border-radius: 10px;
+  background: rgba(4, 8, 11, 0.86);
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+@keyframes camera-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+@media (max-width: 560px) {
+  .camera {
+    right: 14px;
+    bottom: 88px;
+  }
+
+  .camera__panel {
+    width: 148px;
+    border-radius: 15px;
+  }
+
+  .camera__launch {
+    padding: 8px 12px 8px 10px;
+  }
+}

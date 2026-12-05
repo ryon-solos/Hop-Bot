@@ -8,7 +8,8 @@ An AI companion with a voice, a face, and a personality. Not a chat window with 
 
 - **Talks.** Streams a real Gemini Live conversation, interrupts itself the moment you speak, and recovers the session after a dropped socket.
 - **Looks like someone.** A character-first cinematic stage with parallax, ambient lighting and a state machine for listening, thinking, researching, speaking, interrupted and offline.
-- **Has a personality.** A written character prompt, emoji reactions delivered through a silent tool call, and occasional idle thoughts after a quiet stretch.
+- **Has a personality, and a sharp tongue.** A written character prompt with a specific, affectionate roast for whatever you hand it, emoji reactions delivered through a silent tool call, and occasional idle thoughts after a quiet stretch.
+- **Sees you.** A bottom-right camera toggle streams one frame a second to Hop so it can roast your shirt, your mug or the state of your desk. Frames are only held in memory, never recorded, and stop the moment you switch the camera off.
 - **Checks its facts.** Gemini's Google Search grounding feeds a sources tray; Hop only ever cites the URLs grounding actually returned.
 - **Remembers lightly.** The last 80 turns stay on the device, can be turned off, and can be cleared from Settings.
 - **Updates honestly.** Downloads are size- and SHA-256-verified before anything runs, and a failed AppImage update rolls itself back.

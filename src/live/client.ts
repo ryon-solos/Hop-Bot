@@ -195,6 +195,17 @@ export class LiveSession {
     });
   }
 
+  sendVideoFrame(data: string, mimeType = 'image/jpeg'): void {
+    if (!this.transport?.isOpen || !this.setupComplete) return;
+    try {
+      this.transport.send({
+        realtimeInput: { mediaChunks: [{ mimeType, data }] },
+      });
+    } catch {
+      // A closing socket will be handled by onClose.
+    }
+  }
+
   private createTransport(): LiveTransport {
     const handlers: LiveTransportHandlers = {
       onMessage: (message) => this.handleMessage(message),

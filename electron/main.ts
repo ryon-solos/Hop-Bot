@@ -49,9 +49,11 @@ function registerPermissionHandlers(): void {
       const trusted = webContents.getURL().startsWith(allowedOrigin);
       const mediaTypes =
         'mediaTypes' in details ? details.mediaTypes : undefined;
-      const wantsAudio =
-        permission === 'media' && (mediaTypes?.includes('audio') ?? false);
-      callback(trusted && wantsAudio);
+      const wantsMedia =
+        permission === 'media' &&
+        (mediaTypes?.some((type) => type === 'audio' || type === 'video') ??
+          false);
+      callback(trusted && wantsMedia);
     },
   );
 

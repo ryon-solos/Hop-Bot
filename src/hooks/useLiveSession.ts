@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CharacterState } from '../character/states';
 import type { HopSignal } from '../live/signals';
 import type { WebSource } from '../live/sources';
+import type { CameraFrame } from '../camera/feed';
+import { cameraOnInstruction } from '../personality';
 import type { LiveTokenFailure } from '../../shared/live-token-result';
 import { LiveSession } from '../live/client';
 import { IdleCompanion } from '../live/idle';
@@ -149,6 +151,14 @@ export function useLiveSession(options: LiveSessionHookOptions) {
     setMuted(next);
   }, []);
 
+  const sendCameraFrame = useCallback((frame: CameraFrame) => {
+    sessionRef.current?.sendVideoFrame(frame.data, frame.mimeType);
+  }, []);
+
+  const promptCamera = useCallback(() => {
+    sessionRef.current?.sendText(cameraOnInstruction);
+  }, []);
+
   return {
     connected,
     muted,
@@ -158,6 +168,8 @@ export function useLiveSession(options: LiveSessionHookOptions) {
     connect,
     disconnect,
     toggleMute,
+    sendCameraFrame,
+    promptCamera,
     clearError: () => setError(null),
     clearNotice: () => setNotice(null),
   };
