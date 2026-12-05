@@ -68,7 +68,7 @@ Hop needs a Gemini API key with Live API access. The key is entered in **Setting
 
 The renderer never sees the long-lived key. It asks the native shell for a single-use, 30-minute Live token (2-minute window to start the session) and opens the WebSocket with that.
 
-Hop speaks through `gemini-3.8-live`, which Google offers on the free tier. To try another Live model, build with `VITE_LIVE_MODEL=models/<model>`. Free-tier keys are rate-limited; a "quota exceeded" error means that limit was reached, not that billing was enabled.
+Hop speaks through `gemini-3.8-live`, which Google offers on the free tier. To try another Live model, build with `VITE_LIVE_MODEL=models/<model>`. Google Search grounding is rejected on plans that do not include it, so Hop reconnects without web search and says so instead of failing the conversation. A "quota exceeded" close after that means the key's per-minute limit was reached, not that billing was enabled.
 
 ## Controls
 
