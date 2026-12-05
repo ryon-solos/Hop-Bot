@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { defaultCharacter, type CharacterAsset } from '../character/assets';
 import type { CharacterState } from '../character/states';
 import { useCursorParallax } from '../hooks/useCursorParallax';
+import { CharacterEyes } from './CharacterEyes';
 
 interface CharacterStageProps {
   readonly state: CharacterState;
@@ -56,6 +57,7 @@ export function CharacterStage({
               onLoad={() => setReady(true)}
             />
           )}
+          {asset.kind === 'image' && asset.eyes && ready ? <CharacterEyes /> : null}
           <div className="character__ring" />
           <div className="character__scan" />
           <div className="character__flash" />

@@ -232,6 +232,56 @@ button {
   opacity: 1;
 }
 
+.character__eyes {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.character__eye {
+  position: absolute;
+  animation: eyes-in 700ms var(--ease-out);
+  top: 40.85%;
+  width: 5.2%;
+  height: 10.1%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #ffffff 0%, rgba(246, 249, 255, 0.94) 100%);
+  box-shadow: 0 0 12px rgba(255, 255, 255, 0.26);
+}
+
+.character__eye:first-child {
+  left: 40.95%;
+}
+
+.character__eye:last-child {
+  left: 53.55%;
+}
+
+.character__pupil {
+  position: relative;
+  width: 34%;
+  height: 25%;
+  border-radius: 50%;
+  background: #121722;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transform: translate(var(--gaze-x, 0px), var(--gaze-y, 0px));
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.character__pupil::after {
+  position: absolute;
+  top: 16%;
+  left: 18%;
+  width: 32%;
+  height: 32%;
+  content: '';
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.85);
+}
+
 .character__ring {
   position: absolute;
   top: 50%;
@@ -377,7 +427,8 @@ button {
   animation: ring-breathe 1.7s ease-in-out infinite;
 }
 
-.character[data-state='speaking'] .character__video {
+.character[data-state='speaking'] .character__video,
+.character[data-state='speaking'] .character__eyes {
   animation: speak-breathe 1.9s ease-in-out infinite;
 }
 
@@ -390,6 +441,10 @@ button {
   filter: saturate(0.28) brightness(0.58);
 }
 
+.character[data-state='muted'] .character__eyes {
+  opacity: 0.5;
+}
+
 .character[data-state='muted'] .character__aura {
   opacity: 0.18;
 }
@@ -397,6 +452,10 @@ button {
 .character[data-state='error'] .character__video,
 .character[data-state='error'] .character__image {
   filter: saturate(0.55) brightness(0.72);
+}
+
+.character[data-state='error'] .character__eyes {
+  opacity: 0.6;
 }
 
 .character[data-state='error'] .character__aura {
@@ -614,6 +673,12 @@ button {
   margin: 10px 0 0;
   font-size: 8.5px;
   color: var(--ink-faint);
+}
+
+@keyframes eyes-in {
+  from {
+    opacity: 0;
+  }
 }
 
 @keyframes character-float {

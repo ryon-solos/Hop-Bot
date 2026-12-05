@@ -22,15 +22,15 @@ async function waitForStatus(page, label, timeout = 10000) {
   );
 }
 
-async function waitForVideo(page) {
+async function waitForCharacter(page) {
   await page.waitForFunction(
     () => {
-      const video = document.querySelector('video');
+      const image = document.querySelector('.character__image');
       return (
-        video instanceof HTMLVideoElement &&
-        video.readyState >= 3 &&
-        !video.paused &&
-        video.videoWidth > 0
+        image instanceof HTMLImageElement &&
+        image.complete &&
+        image.naturalWidth > 0 &&
+        document.querySelectorAll('.character__pupil').length === 2
       );
     },
     undefined,
@@ -80,15 +80,12 @@ try {
   });
 
   await page.goto(DEBUG_URL, { waitUntil: 'networkidle' });
-  await waitForVideo(page);
+  await waitForCharacter(page);
   await page.waitForTimeout(1000);
 
-  const video = await page.$eval('video', (element) => ({
-    width: element.videoWidth,
-    height: element.videoHeight,
-    duration: Number(element.duration.toFixed(3)),
-    paused: element.paused,
-    readyState: element.readyState,
+  const character = await page.$eval('.character__image', (element) => ({
+    width: element.naturalWidth,
+    height: element.naturalHeight,
   }));
 
   const initialState = await page.getByTestId('status-label').evaluate((element) => element.textContent?.trim() ?? '');
@@ -118,6 +115,16 @@ try {
   const matrix = transform.match(/matrix\(([^)]+)\)/)?.[1].split(',').map(Number) ?? [];
   const offsetX = matrix[4] ?? 0;
   const offsetY = matrix[5] ?? 0;
+
+  const readGaze = () =>
+    page.$eval('.character__eyes', (element) => ({
+      x: Number.parseFloat(element.style.getPropertyValue('--gaze-x')) || 0,
+      y: Number.parseFloat(element.style.getPropertyValue('--gaze-y')) || 0,
+    }));
+  const gazeTopLeft = await readGaze();
+  await page.mouse.move(1400, 860);
+  await page.waitForTimeout(250);
+  const gazeBottomRight = await readGaze();
 
   await page.getByTestId('state-listening').click();
   await page.waitForTimeout(700);
@@ -198,7 +205,7 @@ try {
     if (message.type() === 'error') errors.push(`mobile console: ${message.text()}`);
   });
   await mobile.goto(PLAIN_URL, { waitUntil: 'networkidle' });
-  await waitForVideo(mobile);
+  await waitForCharacter(mobile);
   await mobile.waitForTimeout(700);
   await mobile.screenshot({ path: `${OUT_DIR}/mobile-idle.png` });
 
@@ -207,7 +214,9 @@ try {
   );
 
   const summary = {
-    video,
+    character,
+    gazeTopLeft,
+    gazeBottomRight,
     initialState,
     listeningLabel,
     parallax: { transform, offsetX, offsetY },
@@ -243,6 +252,14 @@ try {
   }
   if (offsetX > -6 || offsetY > -4) {
     console.error('Parallax did not move the character.');
+    process.exitCode = 1;
+  }
+  if (gazeTopLeft.x > -2 || gazeTopLeft.y > -2) {
+    console.error('Eyes did not follow the pointer up-left.');
+    process.exitCode = 1;
+  }
+  if (gazeBottomRight.x < 2 || gazeBottomRight.y < 2) {
+    console.error('Eyes did not follow the pointer down-right.');
     process.exitCode = 1;
   }
   if (reactionCount < 1) {
